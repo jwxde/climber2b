@@ -32,6 +32,9 @@ typedef struct {
 	int16_t bias;
 } i_phase_config_t;
 
+// i_bat is on PA0 (Arduino A0) and v_mot is on PA4 (Arduino A2)
+// i_phase[0] is on PB2, i_phase[1] is on PA1 (Arduino A1) and i_phase[2] is on PB15
+
 i_phase_config_t i_phase_config[3] = {
 	{ .hadc = &hadc3, .hopamp = &hopamp3, .hdac = &hdac3, .channel = DAC_CHANNEL_2, .bias = 2048 + 40 },
 	{ .hadc = &hadc4, .hopamp = &hopamp6, .hdac = &hdac3, .channel = DAC_CHANNEL_1, .bias = 2048 + 25 },
@@ -80,6 +83,6 @@ void adc_engine_init() {
 	}
 }
 
-int adc_engine_get_phase_current(int i) {
-	return -(i_phase[i].samples[0] - i_phase_config[i].bias);
+int adc_engine_get_phase_current(int i, int k) {
+	return -(i_phase[i].samples[k] - i_phase_config[i].bias);
 }

@@ -19,6 +19,6 @@ typedef struct {
 } adc_results_t;
 
 void adc_engine_init();
-int adc_engine_get_phase_current(int i);
+int adc_engine_get_phase_current(int i, int k);
 
 #endif /* INC_ADC_ENGINE_H_ */
