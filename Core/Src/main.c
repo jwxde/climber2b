@@ -215,7 +215,11 @@ int main(void)
   {
 	SEGGER_RTT_printf(0, "hello world (%d)\r\n", n++);
 	HAL_Delay(50);
-	SEGGER_RTT_printf(0, "angle %d\r\n", read_angle(as5048_results.half_words));
+	SEGGER_RTT_printf(0, "angle %d, phase currents %d, %d, %d\r\n",
+			read_angle(as5048_results.half_words),
+			adc_engine_get_phase_current(0),
+			adc_engine_get_phase_current(1),
+			adc_engine_get_phase_current(2));
 
     /* USER CODE END WHILE */
 
@@ -663,7 +667,7 @@ static void MX_DAC4_Init(void)
     Error_Handler();
   }
 
-  /** DAC channel OUT1 config
+  /** DAC channel OUT2 config
   */
   sConfig.DAC_HighFrequency = DAC_HIGH_FREQUENCY_INTERFACE_MODE_AUTOMATIC;
   sConfig.DAC_DMADoubleDataMode = DISABLE;
@@ -674,13 +678,6 @@ static void MX_DAC4_Init(void)
   sConfig.DAC_OutputBuffer = DAC_OUTPUTBUFFER_DISABLE;
   sConfig.DAC_ConnectOnChipPeripheral = DAC_CHIPCONNECT_INTERNAL;
   sConfig.DAC_UserTrimming = DAC_TRIMMING_FACTORY;
-  if (HAL_DAC_ConfigChannel(&hdac4, &sConfig, DAC_CHANNEL_1) != HAL_OK)
-  {
-    Error_Handler();
-  }
-
-  /** DAC channel OUT2 config
-  */
   if (HAL_DAC_ConfigChannel(&hdac4, &sConfig, DAC_CHANNEL_2) != HAL_OK)
   {
     Error_Handler();
