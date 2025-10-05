@@ -33,9 +33,9 @@ typedef struct {
 } i_phase_config_t;
 
 i_phase_config_t i_phase_config[3] = {
-		{ .hadc = &hadc3, .hopamp = &hopamp3, .hdac = &hdac3, .channel = DAC_CHANNEL_2, .bias = 1024 + 512 },
-		{ .hadc = &hadc4, .hopamp = &hopamp6, .hdac = &hdac3, .channel = DAC_CHANNEL_1, .bias = 2048 },
-		{ .hadc = &hadc5, .hopamp = &hopamp5, .hdac = &hdac4, .channel = DAC_CHANNEL_2, .bias = 2048 }
+	{ .hadc = &hadc3, .hopamp = &hopamp3, .hdac = &hdac3, .channel = DAC_CHANNEL_2, .bias = 2048 + 40 },
+	{ .hadc = &hadc4, .hopamp = &hopamp6, .hdac = &hdac3, .channel = DAC_CHANNEL_1, .bias = 2048 + 25 },
+	{ .hadc = &hadc5, .hopamp = &hopamp5, .hdac = &hdac4, .channel = DAC_CHANNEL_2, .bias = 2048 + 40 }
 };
 
 void adc_engine_init() {
@@ -64,6 +64,7 @@ void adc_engine_init() {
 		SEGGER_RTT_printf(0, "Problem starting ADC1\r\n");
 		Error_Handler();
 	}
+
 	if(HAL_OK != HAL_ADC_Start_DMA(&hadc2, (uint32_t *) v_mot.samples, 2*N_SAMPLES_PER_CYCLE)) {
 		SEGGER_RTT_printf(0, "Problem starting ADC2\r\n");
 		Error_Handler();
@@ -79,6 +80,6 @@ void adc_engine_init() {
 	}
 }
 
-uint16_t adc_engine_get_phase_current(int i) {
-	return i_phase[i].samples[0];
+int adc_engine_get_phase_current(int i) {
+	return -(i_phase[i].samples[0] - i_phase_config[i].bias);
 }
