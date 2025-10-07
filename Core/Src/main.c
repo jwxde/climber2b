@@ -22,12 +22,6 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 
-#include <math.h>
-#include <SEGGER_RTT.h>
-#include <as5048.h>
-#include <adc_engine.h>
-#include <driver_control.h>
-
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -42,8 +36,6 @@
 
 /* Private macro -------------------------------------------------------------*/
 /* USER CODE BEGIN PM */
-
-#define ITM_Port32(n) (*((volatile unsigned long *)(0xE0000000 + 4*n)))
 
 /* USER CODE END PM */
 
@@ -78,11 +70,6 @@ DMA_HandleTypeDef hdma_tim2_ch2;
 
 /* USER CODE BEGIN PV */
 
-uint16_t current_angle;
-as5048_msgs_t as5048_commands;
-as5048_msgs_t as5048_results;
-driver_control_t* driver_control;
-
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -103,6 +90,10 @@ static void MX_SPI3_Init(void);
 static void MX_OPAMP6_Init(void);
 static void MX_TIM2_Init(void);
 /* USER CODE BEGIN PFP */
+
+void main_setup();
+void main_loop();
+void error_handler_message();
 
 /* USER CODE END PFP */
 
@@ -135,7 +126,7 @@ int main(void)
   SystemClock_Config();
 
   /* USER CODE BEGIN SysInit */
-  ITM_Port32(31) = 1;
+
   /* USER CODE END SysInit */
 
   /* Initialize all configured peripherals */
@@ -156,43 +147,6 @@ int main(void)
   MX_TIM2_Init();
   /* USER CODE BEGIN 2 */
 
-  SEGGER_RTT_printf(0, "Init done ...\r\n");
-  ITM_Port32(31) = 2;
-
-  as5048_commands_init(as5048_commands.half_words);
-  HAL_StatusTypeDef s;
-  s = HAL_DMA_Start(&hdma_tim2_ch2, (uint32_t) as5048_commands.words, (uint32_t) &hspi3.Instance->DR, 4);
-  if(s != HAL_OK) {
-	  SEGGER_RTT_printf(0, "Problem initializing DMA for TIM2: %d", s);
-	  Error_Handler();
-  }
-  __HAL_TIM_ENABLE_DMA(&htim2, TIM_DMA_CC2);
-
-  s = HAL_DMA_Start(&hdma_spi3_rx, (uint32_t) &hspi3.Instance->DR, (uint32_t) as5048_results.words, 4);
-  if(s != HAL_OK) {
-	  SEGGER_RTT_printf(0, "Problem initializing DMA for SPI3: %d\r\n", s);
-	  Error_Handler();
-  }
-  SET_BIT(hspi3.Instance->CR2, SPI_CR2_RXDMAEN);
-
-  s = HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_1);
-  if(s != HAL_OK) {
-	  SEGGER_RTT_printf(0, "Problem starting TIM2 channel 1: %d", s);
-	  Error_Handler();
-  }
-
-  s = HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_2);
-  if(s != HAL_OK) {
-	  SEGGER_RTT_printf(0, "Problem starting TIM2 channel 2: %d\r\n", s);
-	  Error_Handler();
-  }
-
-  driver_control = driver_control_create();
-  driver_control_init(driver_control);
-
-  __HAL_SPI_ENABLE(&hspi3);
-
-  adc_engine_init();
 
   /* USER CODE END 2 */
 
@@ -216,26 +170,10 @@ int main(void)
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
 
-  int n = 0;
+  main_setup();
   while (1)
   {
-	HAL_Delay(50);
-	int c = SEGGER_RTT_GetKey();
-	if(c >= 0) {
-		SEGGER_RTT_printf(0, "Got key '%c'\r\n", c);
-	} else {
-		float alpha = n/72.0 * 2*M_PI;
-		int a = 2000.0 * cos(alpha);
-		int b = 2000.0 * sin(alpha);
-		driver_control_set_rates(driver_control, a, b);
-		SEGGER_RTT_printf(0, "angle %d, angle_sp %d, phase currents %d, %d, %d\r\n",
-				read_angle(as5048_results.half_words),
-				(int) floorf(alpha * (1 << 14) / 2.0 / M_PI),
-				adc_engine_get_phase_current(0, 0),
-				adc_engine_get_phase_current(1, 0),
-				adc_engine_get_phase_current(2, 0));
-		n++;
-	}
+	  main_loop();
 
     /* USER CODE END WHILE */
 
@@ -1199,7 +1137,7 @@ void Error_Handler(void)
   /* USER CODE BEGIN Error_Handler_Debug */
   /* User can add his own implementation to report the HAL error return state */
   __disable_irq();
-  SEGGER_RTT_printf(0, "Invoked error handler, stopping all action\r\n");
+  error_handler_message();
   while (1)
   {
   }

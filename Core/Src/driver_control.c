@@ -15,15 +15,6 @@
  * For every timer, channel 1 is used to switch the half bridge, channel 2 to enable it.
  */
 
-// TODO: Insert intermediary states with same power, e.g. {sqrt(3), 0, -sqrt(3)}.
-// TODO: Possibly repeat this exercise one more time
-// TODO: Can't we just compute this in a recursive procedure?
-// The recipe is this: Insert one element between two others that is the sum of them,
-// then adjust power. This way you can start from a basic triplet. Interestingly at the first
-// level no power adjustment is needed.
-// Could do the power adjustment by using a sqrt function or by searching for an adusted power
-// level.
-// How to represent this with integers? Will need to introduce another scale.
 /** one unit of current */
 #define n1 8192
 /** two units of current */
