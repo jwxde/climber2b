@@ -21,11 +21,167 @@ extern DMA_HandleTypeDef hdma_spi3_rx;
 extern TIM_HandleTypeDef htim2;
 extern DMA_HandleTypeDef hdma_tim2_ch2;
 
+// -- commander
+
+typedef struct command_handler command_handler_t;
+typedef void command_func_t();
+typedef int scalar_func_t(int* v);
+
+struct command_handler {
+	command_handler_t* next;
+	command_handler_t* down;
+	command_func_t* cf;
+	scalar_func_t* cs;
+	char* name;
+	char command_char;
+};
+
+// -- commander implementation
+
+char buf[81];
+int buf_i = -1;
+
+bool handleKey(int key, command_handler_t** current_handler) {
+	command_handler_t* ch = *current_handler;
+	if(buf_i >= 0) {
+		if (ch->cs == NULL) {
+			SEGGER_RTT_printf(0, "Collecting input but no handler function!\r\n");
+			buf_i = -1;
+			return true;
+		}
+		if (key == '\r' || key == '\n') {
+			if(buf_i > 80) {
+				SEGGER_RTT_printf(0, "No more space in string buffer, how could this happen?\r\n");
+				buf_i = -1;
+				return true;
+			}
+			if(buf_i == 0) {
+				SEGGER_RTT_printf(0, "Current value '%s' is %d\r\n", ch->name, ch->cs(NULL));
+				buf_i = -1;
+				return true;
+			}
+			buf[buf_i] = 0;
+			int v;
+			if (1 == sscanf(buf, "%d", &v)) {
+				SEGGER_RTT_printf(0, "Set value of '%s' to %d\r\n", ch->name, ch->cs(&v));
+			} else {
+				SEGGER_RTT_printf(0, "Could not parse input '%s'\r\n", buf);
+			}
+			buf_i = -1;
+			return true;
+		}
+		if (buf_i >= 80) {
+			SEGGER_RTT_printf(0, "Too many input characters\r\n");
+			buf_i = -1;
+			return true;
+		}
+		buf[buf_i++] = key;
+		return false;
+	}
+	while(ch != NULL && key != ch->command_char) {
+		ch = ch->next;
+	}
+	if (ch != NULL && key == ch->command_char) {
+		if(ch->down) {
+			*current_handler = ch->down;
+			return false;
+		}
+		if(ch->cf != NULL) {
+			ch->cf();
+			return true;
+		}
+		if(ch->cs != NULL) {
+			buf_i = 0;
+			*current_handler = ch;
+			return false;
+		}
+		SEGGER_RTT_printf(0, "No action registered for key %c\r\n", key);
+		return true;
+	} else {
+		SEGGER_RTT_printf(0, "Unknown key %c\r\n", key);
+		return true;
+	}
+}
+
+command_handler_t* _baseHandler(command_handler_t* h, char* name, int key) {
+	command_handler_t* nh = malloc(sizeof(command_handler_t));
+	nh->command_char = key;
+	nh->next = h;
+	if(name == NULL) {
+		nh->name = "unknown";
+	} else {
+		nh->name = name;
+	}
+	nh->down = NULL;
+	nh->cf = NULL;
+	nh->cs = NULL;
+	return nh;
+}
+
+command_handler_t* addHandler(command_handler_t* h, char* name, int key, command_func_t* f) {
+	command_handler_t* nh = _baseHandler(h, name, key);
+	nh->cf = f;
+	return nh;
+}
+
+command_handler_t* addScalar(command_handler_t* h, char* name, int key, scalar_func_t* f) {
+	command_handler_t* nh = _baseHandler(h, name, key);
+	nh->cs = f;
+	return nh;
+}
+
+command_handler_t* addLevel(command_handler_t* h, char* name, int key, command_handler_t* level) {
+	command_handler_t* nh = _baseHandler(h, name, key);
+	nh->down = level;
+	return nh;
+}
+
+// ----
+
+command_handler_t* ch;
+command_handler_t* current_command;
+
+int v_d = 0;
+int angle_sp = 0;
+
+int v_d_handler(int* v) {
+	if(v != NULL) v_d = *v;
+	return v_d;
+}
+
+int angle_sp_handler(int* v) {
+	if(v != NULL) angle_sp = *v;
+	return angle_sp;
+}
+
+void move_forward() {
+	angle_sp += 128;
+}
+
+void move_backward() {
+	angle_sp -= 128;
+}
+
+void info() {
+	SEGGER_RTT_printf(0, "angle %d, angle_sp = %d, phase currents %d, %d, %d\r\n",
+			read_angle(as5048_results.half_words),
+			angle_sp,
+			adc_engine_get_phase_current(0, 0),
+			adc_engine_get_phase_current(1, 0),
+			adc_engine_get_phase_current(2, 0));
+}
+
+void register_commands() {
+	ch = addScalar(NULL, "angle_sp", 'a', angle_sp_handler);
+	ch = addScalar(ch,  "v_d", 'v',  v_d_handler);
+	ch = addHandler(ch, "forward", 'f', move_forward);
+	ch = addHandler(ch, "backward", 'b', move_backward);
+	ch = addHandler(ch, "info", 'i', info);
+}
 
 void main_setup() {
 
 	ITM_Port32(31) = 1;
-
 
 	SEGGER_RTT_printf(0, "Init done ...\r\n");
 	ITM_Port32(31) = 2;
@@ -65,25 +221,23 @@ void main_setup() {
 
 	adc_engine_init();
 
+	register_commands();
+	current_command = ch;
+
 }
 
 void main_loop() {
 	HAL_Delay(50);
 	int c = SEGGER_RTT_GetKey();
 	if(c >= 0) {
-		SEGGER_RTT_printf(0, "Got key '%c'\r\n", c);
+		if(handleKey(c, &current_command)) {
+			current_command = ch;
+		}
 	} else {
-		float alpha = n/72.0 * 2*M_PI;
-		int a = 2000.0 * cos(alpha);
-		int b = 2000.0 * sin(alpha);
+		float alpha = angle_sp/4096.0 * 2.0 * M_PI;
+		int a = v_d * cos(alpha);
+		int b = v_d * sin(alpha);
 		driver_control_set_rates(driver_control, a, b);
-		SEGGER_RTT_printf(0, "angle %d, angle_sp %d, phase currents %d, %d, %d\r\n",
-				read_angle(as5048_results.half_words),
-				(int) floorf(alpha * (1 << 14) / 2.0 / M_PI),
-				adc_engine_get_phase_current(0, 0),
-				adc_engine_get_phase_current(1, 0),
-				adc_engine_get_phase_current(2, 0));
-		n++;
 	}
 }
 

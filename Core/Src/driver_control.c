@@ -112,7 +112,7 @@ void driver_control_set_rates(driver_control_t *d, int a, int b) {
     dc->hhrtim->Instance->sTimerxRegs[HRTIM_TIMERINDEX_TIMER_B].CMP3xR = dc->e2[1] + offset_v;
     dc->hhrtim->Instance->sTimerxRegs[HRTIM_TIMERINDEX_TIMER_C].CMP3xR = dc->e2[2] + offset_w;
 
-    SEGGER_RTT_printf(0, "Phases %5d %5d %5d\r\n", dc->center - offset_u, dc->center - offset_v, dc->center - offset_w);
+    // SEGGER_RTT_printf(0, "Phases %5d %5d %5d\r\n", dc->center - offset_u, dc->center - offset_v, dc->center - offset_w);
 
 }
 
