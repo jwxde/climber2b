@@ -41,6 +41,16 @@ driver_control_t* driver_control_create() {
     return (driver_control_t*) dc;
 }
 
+void driver_control_set_trim(driver_control_t *d, int tu1, int tv1, int tw1, int tu2, int tv2, int tw2) {
+    driver_control_pwm_t *dc = (driver_control_pwm_t*) d;
+	int t1[] = {tu1, tv1, tw1 };
+	int t2[] = {tu2, tv2, tw2 };
+	for (int i = 0; i < 3; i++) {
+		dc->e1[i] = dc->center + t1[i];
+		dc->e2[i] = 3 * dc->center + t2[i];
+	}
+}
+
 void driver_control_init(driver_control_t *d) {
 
     driver_control_pwm_t *dc = (driver_control_pwm_t*) d;
@@ -50,10 +60,7 @@ void driver_control_init(driver_control_t *d) {
     }
 
     dc->center = 0x3520;
-    for(int i = 0; i < 3; i++) {
-    	dc->e1[i] = dc->center;
-    	dc->e2[i] = 3 * dc->center;
-    }
+    driver_control_set_trim(d, 0, 0, 0, 0, 0, 0);
 
     HAL_HRTIM_SimpleBaseStart(dc->hhrtim, HRTIM_TIMERINDEX_MASTER);
     HAL_HRTIM_SimpleBaseStart(dc->hhrtim, HRTIM_TIMERINDEX_TIMER_A);

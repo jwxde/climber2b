@@ -143,10 +143,54 @@ command_handler_t* current_command;
 
 int v_d = 0;
 int angle_sp = 0;
+// TODO: These should come from flash or be obtained by automatic calibration
+int tu1 = -800, tu2 = -2200, tv1 = 0, tv2 = -2500, tw1 = -1200, tw2 = -3500;
+bool trim_changed;
 
 int v_d_handler(int* v) {
 	if(v != NULL) v_d = *v;
 	return v_d;
+}
+
+int trim_handler(int* v, int c) {
+	if(v != NULL) {
+		switch(c) {
+		case 'u': tu1 = *v; trim_changed = true; break;
+		case 'v': tv1 = *v; trim_changed = true; break;
+		case 'w': tw1 = *v; trim_changed = true; break;
+		case 'U': tu2 = *v; trim_changed = true; break;
+		case 'V': tv2 = *v; trim_changed = true; break;
+		case 'W': tw2 = *v; trim_changed = true; break;
+		}
+	}
+	switch(c) {
+	case 'u': return tu1;
+	case 'v': return tv1;
+	case 'w': return tw1;
+	case 'U': return tu2;
+	case 'V': return tv2;
+	case 'W': return tw2;
+	}
+	return -123456;
+}
+
+int tu1_handler(int* v) {
+	return trim_handler(v, 'u');
+}
+int tv1_handler(int* v) {
+	return trim_handler(v, 'v');
+}
+int tw1_handler(int* v) {
+	return trim_handler(v, 'w');
+}
+int tu2_handler(int* v) {
+	return trim_handler(v, 'U');
+}
+int tv2_handler(int* v) {
+	return trim_handler(v, 'V');
+}
+int tw2_handler(int* v) {
+	return trim_handler(v, 'W');
 }
 
 int angle_sp_handler(int* v) {
@@ -172,11 +216,20 @@ void info() {
 }
 
 void register_commands() {
-	ch = addScalar(NULL, "angle_sp", 'a', angle_sp_handler);
+	ch = NULL;
+	ch = addScalar(ch, "angle_sp", 'a', angle_sp_handler);
 	ch = addScalar(ch,  "v_d", 'v',  v_d_handler);
 	ch = addHandler(ch, "forward", 'f', move_forward);
 	ch = addHandler(ch, "backward", 'b', move_backward);
 	ch = addHandler(ch, "info", 'i', info);
+	command_handler_t* t = NULL;
+	t = addScalar(t, "u1", 'u', tu1_handler);
+	t = addScalar(t, "v1", 'v', tv1_handler);
+	t = addScalar(t, "w1", 'w', tw1_handler);
+	t = addScalar(t, "u2", 'U', tu2_handler);
+	t = addScalar(t, "v2", 'V', tv2_handler);
+	t = addScalar(t, "w2", 'W', tw2_handler);
+	ch = addLevel(ch, "trim", 't', t);
 }
 
 void main_setup() {
@@ -232,6 +285,10 @@ void main_loop() {
 	if(c >= 0) {
 		if(handleKey(c, &current_command)) {
 			current_command = ch;
+		}
+		if(trim_changed) {
+			driver_control_set_trim(driver_control, tu1, tv1, tw1, tu2, tv2, tw2);
+			trim_changed = false;
 		}
 	} else {
 		float alpha = angle_sp/4096.0 * 2.0 * M_PI;
